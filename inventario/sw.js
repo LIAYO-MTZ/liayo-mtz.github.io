@@ -1,5 +1,5 @@
 
-const CACHE='liayo-inventario-v6';
+const CACHE='liayo-inventario-v7';
 const FILES=[
   '/inventario/',
   '/inventario/index.html',
