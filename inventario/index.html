@@ -245,7 +245,7 @@ function refreshSales(){
   var box=el('salesProducts');box.innerHTML='';
   if(!items.length){box.textContent='Primero añade productos al inventario.';}
   else{
-    items.forEach(function(p){
+    items.slice().sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'});}).forEach(function(p){
       var row=document.createElement('div');row.className='sales-row';
       var name=document.createElement('b');name.textContent=p.name;row.appendChild(name);
       var info=document.createElement('div');info.className='muted';info.textContent='Existencia: '+p.qty+' · Precio: '+money(p.sell,p.currency);row.appendChild(info);
