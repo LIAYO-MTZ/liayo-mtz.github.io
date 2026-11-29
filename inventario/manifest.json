@@ -1,0 +1,20 @@
+
+{
+  "name": "LIAYO Inventario",
+  "short_name": "LIAYO Inv.",
+  "description": "Inventario privado sin conexión",
+  "start_url": "/inventario/",
+  "scope": "/inventario/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101b2b",
+  "theme_color": "#101b2b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
