@@ -10,7 +10,7 @@
 <section class="panel"><div id="list"></div></section>
 <script>
 (function(){
-var KEY='liayo_private_inventory_v1',items=[],editing=null;
+var KEY='liayo_private_inventory_v1',items=[],editing=null,currentPhoto='';
 function el(id){return document.getElementById(id)}function num(v){var n=Number(v);return isFinite(n)?n:0}
 function money(n,c){return num(n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+c}
 function store(){localStorage.setItem(KEY,JSON.stringify(items));render()}
