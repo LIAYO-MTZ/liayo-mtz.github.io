@@ -275,6 +275,12 @@ function updateSalesDisplay(){
   });
 }
 el('salesDate').value=today();
+  el('dailyMenuBtn').onclick=function(){
+  el('salesPanel').scrollIntoView({
+    behavior:'smooth',
+    block:'start'
+  });
+};
 el('salesDate').addEventListener('change',updateSalesDisplay);
 el('saveSales').onclick=function(){
   var date=el('salesDate').value;if(!date){alert('Selecciona la fecha de la venta.');return;}
