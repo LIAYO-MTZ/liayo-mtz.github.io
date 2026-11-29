@@ -141,6 +141,7 @@ function render(){
   el('profitUSD').textContent=money(totals.USD.profit,'USD');el('profitCUP').textContent=money(totals.CUP.profit,'CUP');
   var list=el('list');list.innerHTML='';
   var found=items.filter(function(p){return (p.name+' '+p.category).toLowerCase().includes(q)});
+  found.sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'});});
   if(!found.length){list.textContent=items.length?'No hay resultados para esa búsqueda.':'No hay productos. Añade uno o importa el catálogo LIAYO.';return;}
   found.forEach(function(p){
     var ix=items.indexOf(p),unit=num(p.sell)-num(p.buy),pct=num(p.buy)>0?unit/num(p.buy)*100:0,div=document.createElement('div');div.className='product';
