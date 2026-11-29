@@ -15,11 +15,80 @@ function el(id){return document.getElementById(id)}function num(v){var n=Number(
 function money(n,c){return num(n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+c}
 function store(){localStorage.setItem(KEY,JSON.stringify(items));render()}
 function render(){var q=el('search').value.toLowerCase(),units=0,investment=0,profit=0;items.forEach(function(p){units+=num(p.qty);investment+=num(p.buy)*num(p.qty);profit+=(num(p.sell)-num(p.buy))*num(p.qty)});el('count').textContent=items.length;el('units').textContent=units;el('investment').textContent=money(investment,'');el('profit').textContent=money(profit,'');var list=el('list');list.innerHTML='';var found=items.filter(function(p){return(p.name+' '+(p.category||'')).toLowerCase().includes(q)});if(!found.length){list.textContent='No hay productos. Añade uno o importa el catálogo LIAYO.';return}found.forEach(function(p){var ix=items.indexOf(p),unit=num(p.sell)-num(p.buy),pct=num(p.buy)>0?unit/num(p.buy)*100:0,div=document.createElement('div');div.className='product';var head=document.createElement('div');head.className='product-head';if(p.photo){var img=document.createElement('img');img.className='product-photo';img.src=p.photo;img.alt='Foto de '+p.name;head.appendChild(img)}var h=document.createElement('h3');h.textContent=p.name;head.appendChild(h);div.appendChild(head);;var cat=document.createElement('small');cat.textContent=(p.category||'Sin categoría')+' · '+p.currency;div.appendChild(cat);var n=document.createElement('div');n.className='numbers';[['Cantidad',num(p.qty)],['Compra',money(p.buy,p.currency)],['Venta',money(p.sell,p.currency)],['Ganancia/unidad',money(unit,p.currency)],['Margen sobre compra',pct.toFixed(1)+'%'],['Ganancia total',money(unit*num(p.qty),p.currency)]].forEach(function(pair){var x=document.createElement('div');x.textContent=pair[0]+': '+pair[1];n.appendChild(x)});div.appendChild(n);var a=document.createElement('div');a.className='actions';var edit=document.createElement('button');edit.textContent='Editar';edit.className='secondary';edit.onclick=function(){openForm(ix)};var del=document.createElement('button');del.textContent='Eliminar';del.className='secondary';del.onclick=function(){if(confirm('¿Eliminar '+p.name+'?')){items.splice(ix,1);store()}};a.appendChild(edit);a.appendChild(del);div.appendChild(a);list.appendChild(div)})}
-function openForm(ix){editing=ix;var p=ix===null?{name:'',category:'',qty:0,buy:0,sell:0,currency:'USD'}:items[ix];currentPhoto=p.photo||'';el('photoFile').value='';el('photoPreview').src=currentPhoto;el('photoPreview').classList.toggle('hidden',!currentPhoto);el('formTitle').textContent=ix===null?'Añadir producto':'Editar producto';['name','category','qty','buy','sell','currency'].forEach(function(k){el(k).value=p[k]===undefined?'':p[k]});el('editor').classList.remove('hidden');window.scrollTo(0,0)}
-function closeForm(){el('editor').classList.add('hidden')}el('photoFile').onchange=function(e){var file=e.target.files&&e.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){alert('Selecciona una imagen');return}var reader=new FileReader();reader.onload=function(){var image=new Image();image.onload=function(){var max=600,scale=Math.min(1,max/Math.max(image.width,image.height)),canvas=document.createElement('canvas');canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);currentPhoto=canvas.toDataURL('image/jpeg',0.68);el('photoPreview').src=currentPhoto;el('photoPreview').classList.remove('hidden')};image.onerror=function(){alert('No se pudo abrir esa imagen')};image.src=reader.result};reader.readAsDataURL(file)};el('removePhotoBtn').onclick=function(){currentPhoto='';el('photoFile').value='';el('photoPreview').removeAttribute('src');el('photoPreview').classList.add('hidden')};el('addBtn').onclick=function(){openForm(null)};el('cancelBtn').onclick=closeForm;el('saveBtn').onclick=function(){var name=el('name').value.trim();if(!name){alert('Escribe el nombre del producto');return}var p={name:name,category:el('category').value.trim(),qty:Math.max(0,num(el('qty').value)),buy:Math.max(0,num(el('buy').value)),sell:Math.max(0,num(el('sell').value)),currency:el('currency').value,photo:currentPhoto};if(editing===null)items.push(p);else items[editing]=p;store();closeForm()};el('search').oninput=render;
-el('backupBtn').onclick=function(){var blob=new Blob([JSON.stringify(items,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='liayo-inventario-copia.json';a.click();URL.revokeObjectURL(a.href)};
-el('restoreFile').onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var data=JSON.parse(r.result);if(!Array.isArray(data))throw Error();if(confirm('La copia reemplazará los productos actuales. ¿Continuar?')){items=data;store();alert('Copia restaurada')}}catch(x){alert('El archivo no es una copia válida')}};r.readAsText(f);e.target.value=''};
-el('importBtn').onclick=async function(){if(!confirm('Se consultará el catálogo público por Internet. Los productos nuevos se añadirán con cantidad y precio de compra en cero. ¿Continuar?'))return;try{var res=await fetch('https://cool-wood-d0c8.yoandryh67.workers.dev/productos');if(!res.ok)throw Error();var data=await res.json();if(!Array.isArray(data))data=data.productos||data.items||[];var added=0;data.forEach(function(p){var name=p.name||p.nombre||p.title;if(!name)return;if(items.some(function(x){return x.name.toLowerCase()===String(name).toLowerCase()}))return;items.push({name:String(name),category:p.category||p.categoria||'',qty:0,buy:0,sell:num(p.price||p.precio),currency:p.currency||p.moneda||'USD'});added++});store();alert('Importación terminada. Productos nuevos: '+added+'. Completa cantidad y precio de compra.')}catch(x){alert('No se pudo importar. Comprueba Internet e inténtalo de nuevo.')}};
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(function(){});try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch(x){items=[]}render();
-})();
+// ===== VENTAS DIARIAS LIAYO =====
+if(!document.getElementById('salesPanel')){
+var SALES_KEY='liayo_private_sales_v1',sales=[];
+try{sales=JSON.parse(localStorage.getItem(SALES_KEY)||'[]');if(!Array.isArray(sales))sales=[]}catch(e){sales=[]}
+
+var sp=document.createElement('section');
+sp.id='salesPanel';
+sp.className='panel';
+sp.style.cssText='margin:15px 0;padding:15px;background:#fff;border-radius:12px;color:#222';
+sp.innerHTML='<h2>Ventas del día</h2><label>Fecha: <input id="salesDate" type="date"></label><div id="salesProducts"></div><div id="salesPreview" style="margin:12px 0;font-weight:bold"></div><button id="saveSales" style="padding:12px;background:#087d45;color:white;border:0;border-radius:8px;width:100%">Registrar ventas del día</button><h3>Resumen de esta fecha</h3><div id="salesSummary"></div>';
+var listPanel=document.querySelector('#list')?.closest('.panel');
+if(listPanel)listPanel.parentNode.insertBefore(sp,listPanel);
+else document.body.appendChild(sp);
+
+function salesDateNow(){
+var d=new Date(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
+return d.getFullYear()+'-'+m+'-'+day;
+}
+var sd=document.getElementById('salesDate');
+sd.value=salesDateNow();
+
+function salesTotals(lines){
+var t={CUP:{revenue:0,cost:0,profit:0},USD:{revenue:0,cost:0,profit:0}};
+lines.forEach(function(x){
+var c=x.currency==='CUP'?'CUP':'USD';
+t[c].revenue+=x.sell*x.qty;
+t[c].cost+=x.buy*x.qty;
+t[c].profit+=(x.sell-x.buy)*x.qty;
+});
+return t;
+}
+function salesFormat(t){
+return '<p>CUP — Ventas: '+money(t.CUP.revenue,'CUP')+' | Costo: '+money(t.CUP.cost,'CUP')+' | Ganancia: '+money(t.CUP.profit,'CUP')+'</p><p>USD — Ventas: '+money(t.USD.revenue,'USD')+' | Costo: '+money(t.USD.cost,'USD')+' | Ganancia: '+money(t.USD.profit,'USD')+'</p>';
+}
+function salesRefresh(){
+var html='';
+items.forEach(function(p,i){
+html+='<div style="border-bottom:1px solid #ddd;padding:10px 0"><b>'+String(p.name).replace(/</g,'&lt;')+'</b><br><small>Existencia: '+num(p.qty)+' | Precio: '+money(p.sell,p.currency||'USD')+'</small><br><label>Cantidad vendida: <input type="number" min="0" step="1" max="'+num(p.qty)+'" value="0" data-sale="'+i+'" style="width:100px;padding:8px"></label></div>';
+});
+document.getElementById('salesProducts').innerHTML=html||'No hay productos registrados.';
+var date=sd.value,lines=[];
+document.querySelectorAll('[data-sale]').forEach(function(input){
+var q=Math.floor(num(input.value)),p=items[Number(input.dataset.sale)];
+if(p&&q>0)lines.push({qty:q,buy:num(p.buy),sell:num(p.sell),currency:p.currency||'USD'});
+});
+document.getElementById('salesPreview').innerHTML='<b>Totales que vas a registrar:</b>'+salesFormat(salesTotals(lines));
+var daily=[];
+sales.filter(function(r){return r.date===date}).forEach(function(r){daily=daily.concat(r.lines||[])});
+document.getElementById('salesSummary').innerHTML=daily.length?salesFormat(salesTotals(daily)):'Todavía no hay ventas registradas en esta fecha.';
+}
+document.getElementById('salesProducts').addEventListener('input',salesRefresh);
+sd.addEventListener('change',salesRefresh);
+document.getElementById('saveSales').addEventListener('click',function(){
+var lines=[],valid=true;
+document.querySelectorAll('[data-sale]').forEach(function(input){
+var i=Number(input.dataset.sale),q=Number(input.value),p=items[i];
+if(!Number.isInteger(q)||q<0||q>num(p.qty)){valid=false;return}
+if(q>0)lines.push({name:p.name,qty:q,buy:num(p.buy),sell:num(p.sell),currency:p.currency||'USD'});
+});
+if(!valid){alert('Revisa las cantidades. No pueden superar las existencias.');return}
+if(!lines.length){alert('Escribe alguna cantidad vendida.');return}
+if(!confirm('¿Registrar estas ventas y descontarlas del inventario?'))return;
+lines.forEach(function(line){
+var p=items.find(function(x){return x.name===line.name});
+if(p)p.qty=num(p.qty)-line.qty;
+});
+sales.push({date:sd.value,lines:lines});
+localStorage.setItem(SALES_KEY,JSON.stringify(sales));
+localStorage.setItem(KEY,JSON.stringify(items));
+render();
+salesRefresh();
+alert('Ventas registradas correctamente.');
+});
+salesRefresh();
+}
+// ===== FIN VENTAS DIARIAS =====
 </script></body></html>
