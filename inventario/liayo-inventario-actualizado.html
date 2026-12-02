@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b2b">
+<link rel="manifest" href="./manifest.json">
+<title>LIAYO Inventario</title>
+<style>
+:root{--bg:#101b2b;--gold:#e0bd70;--card:#1b2a3d;--muted:#aeb9c8;--green:#16784c;--red:#a94343}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font:16px Arial,sans-serif;padding:12px;max-width:900px;margin:auto}
+header{text-align:center;padding:12px}
+h1,.product h3{color:var(--gold)}
+p,small,label{color:var(--muted)}
+button,.btn{border:0;border-radius:10px;padding:12px 14px;background:var(--gold);color:#101b2b;font-weight:bold;cursor:pointer;margin:4px 2px}
+button.secondary{background:#34465c;color:#fff}
+button.danger{background:#803b3b;color:#fff}
+input,select{width:100%;padding:12px;border-radius:9px;border:1px solid #526176;background:#0c1725;color:#fff;margin:5px 0 12px}
+label{font-size:14px;display:block}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.stat,.panel{background:var(--card);padding:14px;border-radius:14px;margin:12px 0}
+.stat{background:#26384d;min-width:0}
+.stat b{display:block;color:var(--gold);font-size:18px;margin-top:6px;overflow-wrap:anywhere}
+.grid,.numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.product{border-bottom:1px solid #425167;padding:12px 0}
+.product-photo{width:84px;height:84px;object-fit:cover;border-radius:12px;margin-right:12px;background:#0c1725}
+.product-head{display:flex;align-items:center;gap:10px}
+.product h3{margin:0 0 8px;overflow-wrap:anywhere}
+.actions,.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.sales-row{border-bottom:1px solid #425167;padding:10px 0}
+.sales-row input{max-width:100%;margin-bottom:0}
+.sales-summary{background:#26384d;border-radius:10px;padding:12px;margin:10px 0}
+.sales-summary h3{margin:4px 0 10px;color:var(--gold)}
+.history-item{border-bottom:1px solid #425167;padding:9px 0}
+.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#34465c;font-size:12px}
+@media(max-width:440px){.grid{grid-template-columns:1fr}.top>*{max-width:100%}button{padding:11px}}
+</style>
+</head>
+<body>
+<header>
+<h1>LIAYO INVENTARIO</h1>
+<p>Control privado de productos, ventas y ganancias</p>
+<button type="button" id="dailyMenuBtn">📅 Diario de ventas</button>
+</header>
+<section class="stats">
+  <div class="stat">Productos registrados<b id="count">0</b></div>
+  <div class="stat">Unidades disponibles<b id="units">0</b></div>
+  <div class="stat">Valor de compra · USD<b id="investmentUSD">0.00 USD</b></div>
+  <div class="stat">Valor de compra · CUP<b id="investmentCUP">0.00 CUP</b></div>
+  <div class="stat">Ganancia estimada · USD<b id="profitUSD">0.00 USD</b></div>
+  <div class="stat">Ganancia estimada · CUP<b id="profitCUP">0.00 CUP</b></div>
+</section>
+
+<section class="panel">
+  <div class="top"><strong>Mis productos</strong><button id="addBtn">+ Añadir producto</button></div>
+  <input id="search" type="search" placeholder="Buscar producto...">
+  <div class="top">
+    <button class="secondary" id="importBtn">Importar catálogo LIAYO</button>
+    <button class="secondary" id="backupBtn">Guardar copia</button>
+  </div>
+  <label class="btn" for="restoreFile">Restaurar copia</label>
+  <input id="restoreFile" type="file" accept="application/json,.json" class="hidden">
+  <small>Los productos y las ventas se guardan en este teléfono/navegador. Haz copias de seguridad periódicamente.</small>
+</section>
+
+<section class="panel hidden" id="editor">
+  <h2 id="formTitle">Añadir producto</h2>
+  <label>Foto del producto</label>
+  <input id="photoFile" type="file" accept="*/*">
+  <div class="top">
+    <img id="photoPreview" class="product-photo hidden" alt="Vista previa de la foto">
+    <button type="button" class="secondary" id="removePhotoBtn">Quitar foto</button>
+  </div>
+  <small>Elige una imagen de tu galería o toma una foto. Se guardará una versión optimizada.</small>
+  <label for="name">Nombre</label><input id="name" autocomplete="off">
+  <label for="category">Categoría</label><input id="category" autocomplete="off">
+  <div class="grid">
+    <div><label for="qty">Cantidad disponible</label><input id="qty" type="number" min="0" step="1" value="0"></div>
+    <div><label for="currency">Moneda</label><select id="currency"><option value="USD">USD</option><option value="CUP">CUP</option></select></div>
+    <div><label for="buy">Precio de compra por unidad</label><input id="buy" type="number" min="0" step="0.01" value="0"></div>
+    <div><label for="sell">Precio de venta por unidad</label><input id="sell" type="number" min="0" step="0.01" value="0"></div>
+  </div>
+  <button id="saveBtn">Guardar producto</button><button class="secondary" id="cancelBtn">Cancelar</button>
+</section>
+
+<section class="panel"><h2>Inventario</h2><div id="list"></div></section>
+
+<section class="panel" id="salesPanel">
+  <h2>Registrar ventas del día</h2>
+  <label for="salesDate">Fecha de las ventas</label>
+  <input id="salesDate" type="date">
+  <p class="muted">Escribe cuántas unidades vendiste de cada producto. Puedes indicar un precio igual para todas o un precio distinto para cada unidad. Solo se descontarán cuando pulses «Registrar ventas».</p>
+  <div id="salesProducts"></div>
+  <div id="salesPreview" class="sales-summary"></div>
+  <button id="saveSales">Registrar ventas y descontar inventario</button>
+  <h2>Resumen de la fecha seleccionada</h2>
+  <div id="salesSummary"></div>
+  <h2>Historial de ventas</h2>
+  <div id="salesHistory"></div>
+</section>
+
+<script>
+(function(){
+'use strict';
+var KEY='liayo_private_inventory_v1';
+var SALES_KEY='liayo_private_sales_v1';
+var items=[],sales=[],editing=null,currentPhoto='';
+function el(id){return document.getElementById(id)}
+function num(v){var n=Number(v);return Number.isFinite(n)?n:0}
+function money(n,c){return num(n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+c}
+function makeId(){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function loadData(){
+  try{var raw=JSON.parse(localStorage.getItem(KEY)||'[]');items=Array.isArray(raw)?raw:[];}catch(e){items=[]}
+  items=items.map(function(p){p=p||{};if(!p.id)p.id=makeId();p.name=String(p.name||p.nombre||'Producto');p.category=String(p.category||'');p.qty=Math.max(0,Math.floor(num(p.qty)));p.buy=Math.max(0,num(p.buy));p.sell=Math.max(0,num(p.sell));p.currency=p.currency==='CUP'?'CUP':'USD';p.photo=typeof p.photo==='string'?p.photo:'';return p;});
+  try{var old=JSON.parse(localStorage.getItem(SALES_KEY)||'[]');sales=Array.isArray(old)?old:[];}catch(e){sales=[]}
+  sales=sales.filter(function(r){return r&&typeof r.date==='string'&&Array.isArray(r.lines)}).map(function(r){return {date:r.date,createdAt:r.createdAt||'',lines:r.lines.map(function(x){return {productId:x.productId||'',name:String(x.name||'Producto'),qty:Math.max(0,Math.floor(num(x.qty))),buy:num(x.buy),sell:num(x.sell),currency:x.currency==='CUP'?'CUP':'USD'};})};});
+}
+function persistItems(){localStorage.setItem(KEY,JSON.stringify(items))}
+function persistSales(){localStorage.setItem(SALES_KEY,JSON.stringify(sales))}
+function storeItems(){persistItems();render();refreshSales()}
+function closeForm(){el('editor').classList.add('hidden')}
+function openForm(ix){
+  editing=ix;
+  var p=ix===null?{name:'',category:'',qty:0,buy:0,sell:0,currency:'USD',photo:''}:items[ix];
+  currentPhoto=p.photo||'';el('photoFile').value='';
+  if(currentPhoto){el('photoPreview').src=currentPhoto;el('photoPreview').classList.remove('hidden');}
+  else{el('photoPreview').removeAttribute('src');el('photoPreview').classList.add('hidden');}
+  el('formTitle').textContent=ix===null?'Añadir producto':'Editar producto';
+  ['name','category','qty','buy','sell','currency'].forEach(function(k){el(k).value=p[k]===undefined?'':p[k]});
+  el('editor').classList.remove('hidden');window.scrollTo(0,0);
+}
+function render(){
+  var q=el('search').value.trim().toLowerCase(),units=0,totals={USD:{investment:0,profit:0},CUP:{investment:0,profit:0}};
+  items.forEach(function(p){units+=num(p.qty);totals[p.currency].investment+=num(p.buy)*num(p.qty);totals[p.currency].profit+=(num(p.sell)-num(p.buy))*num(p.qty);});
+  el('count').textContent=items.length;el('units').textContent=units;
+  el('investmentUSD').textContent=money(totals.USD.investment,'USD');el('investmentCUP').textContent=money(totals.CUP.investment,'CUP');
+  el('profitUSD').textContent=money(totals.USD.profit,'USD');el('profitCUP').textContent=money(totals.CUP.profit,'CUP');
+  var list=el('list');list.innerHTML='';
+  var found=items.filter(function(p){return (p.name+' '+p.category).toLowerCase().includes(q)});
+  found.sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'});});
+  if(!found.length){list.textContent=items.length?'No hay resultados para esa búsqueda.':'No hay productos. Añade uno o importa el catálogo LIAYO.';return;}
+  found.forEach(function(p){
+    var ix=items.indexOf(p),unit=num(p.sell)-num(p.buy),pct=num(p.buy)>0?unit/num(p.buy)*100:0,div=document.createElement('div');div.className='product';
+    var head=document.createElement('div');head.className='product-head';
+    if(p.photo){var img=document.createElement('img');img.className='product-photo';img.src=p.photo;img.alt='Foto de '+p.name;head.appendChild(img);}
+    var h=document.createElement('h3');h.textContent=p.name;head.appendChild(h);div.appendChild(head);
+    var cat=document.createElement('small');cat.textContent=(p.category||'Sin categoría')+' · '+p.currency;div.appendChild(cat);
+    var n=document.createElement('div');n.className='numbers';
+    [['Cantidad',num(p.qty)],['Compra',money(p.buy,p.currency)],['Venta',money(p.sell,p.currency)],['Ganancia/unidad',money(unit,p.currency)],['Margen sobre compra',pct.toFixed(1)+'%'],['Ganancia total',money(unit*num(p.qty),p.currency)]].forEach(function(pair){var x=document.createElement('div');x.textContent=pair[0]+': '+pair[1];n.appendChild(x);});
+    div.appendChild(n);
+    var a=document.createElement('div');a.className='actions';
+    var edit=document.createElement('button');edit.textContent='Editar';edit.className='secondary';edit.onclick=function(){openForm(ix)};
+    var del=document.createElement('button');del.textContent='Eliminar';del.className='danger';del.onclick=function(){if(confirm('¿Eliminar '+p.name+' del inventario? El historial de ventas se conservará.')){items.splice(ix,1);storeItems();}};
+    a.appendChild(edit);a.appendChild(del);div.appendChild(a);list.appendChild(div);
+  });
+}
+el('photoFile').addEventListener('change',function(e){
+  var file=e.target.files&&e.target.files[0];if(!file)return;
+  if(!file.type||!file.type.startsWith('image/')){alert('Ese archivo no parece ser una imagen. Selecciona una foto.');e.target.value='';return;}
+  var reader=new FileReader();
+  reader.onerror=function(){alert('No se pudo leer la foto. Inténtalo otra vez.');};
+  reader.onload=function(){
+    var image=new Image();
+    image.onerror=function(){alert('No se pudo abrir esa imagen. Prueba con otra foto.');};
+    image.onload=function(){
+      var max=700,scale=Math.min(1,max/Math.max(image.width,image.height)),canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      currentPhoto=canvas.toDataURL('image/jpeg',0.72);el('photoPreview').src=currentPhoto;el('photoPreview').classList.remove('hidden');
+    };
+    image.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+el('removePhotoBtn').onclick=function(){currentPhoto='';el('photoFile').value='';el('photoPreview').removeAttribute('src');el('photoPreview').classList.add('hidden');};
+el('addBtn').onclick=function(){openForm(null)};
+el('cancelBtn').onclick=closeForm;
+el('saveBtn').onclick=function(){
+  var name=el('name').value.trim(),qty=Number(el('qty').value),buy=Number(el('buy').value),sell=Number(el('sell').value);
+  if(!name){alert('Escribe el nombre del producto.');return;}
+  if(!Number.isInteger(qty)||qty<0||!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0){alert('Revisa cantidad y precios. No pueden ser negativos y la cantidad debe ser un número entero.');return;}
+  var old=editing===null?null:items[editing];
+  var p={id:old&&old.id?old.id:makeId(),name:name,category:el('category').value.trim(),qty:qty,buy:buy,sell:sell,currency:el('currency').value==='CUP'?'CUP':'USD',photo:currentPhoto};
+  if(editing===null)items.push(p);else items[editing]=p;
+  persistItems();closeForm();render();refreshSales();
+};
+el('search').addEventListener('input',render);
+el('backupBtn').onclick=function(){
+  var backup={app:'LIAYO Inventario',version:2,createdAt:new Date().toISOString(),products:items,sales:sales};
+  var blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='liayo-inventario-copia.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000);
+};
+el('restoreFile').onchange=function(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  var r=new FileReader();r.onerror=function(){alert('No se pudo leer el archivo.');};
+  r.onload=function(){
+    try{
+      var data=JSON.parse(r.result),newItems,newSales;
+      if(Array.isArray(data)){newItems=data;newSales=[];}
+      else if(data&&Array.isArray(data.products)){newItems=data.products;newSales=Array.isArray(data.sales)?data.sales:[];}
+      else throw Error('Formato');
+      if(confirm('La copia reemplazará los productos y el historial de ventas actuales. ¿Continuar?')){
+        items=newItems.map(function(p){p=p||{};return {id:p.id||makeId(),name:String(p.name||p.nombre||'Producto'),category:String(p.category||''),qty:Math.max(0,Math.floor(num(p.qty))),buy:Math.max(0,num(p.buy)),sell:Math.max(0,num(p.sell)),currency:p.currency==='CUP'?'CUP':'USD',photo:typeof p.photo==='string'?p.photo:''};});
+        sales=newSales.filter(function(x){return x&&typeof x.date==='string'&&Array.isArray(x.lines);});
+        persistItems();persistSales();render();refreshSales();alert('Copia restaurada correctamente.');
+      }
+    }catch(err){alert('El archivo no es una copia válida de LIAYO.');}
+    el('restoreFile').value='';
+  };
+  r.readAsText(f);
+};
+el('importBtn').onclick=async function(){
+  if(!confirm('Se consultará el catálogo público por Internet. Los productos nuevos se añadirán con cantidad y precio de compra en cero. ¿Continuar?'))return;
+  try{
+    var res=await fetch('https://cool-wood-d0c8.yoandryh67.workers.dev/productos');if(!res.ok)throw Error('HTTP');
+    var data=await res.json();if(!Array.isArray(data))data=data.productos||data.items||[];
+    var added=0;
+    data.forEach(function(p){var name=p.name||p.nombre||p.title;if(!name)return;if(items.some(function(x){return x.name.toLowerCase()===String(name).toLowerCase()}))return;items.push({id:makeId(),name:String(name),category:p.category||p.categoria||'',qty:0,buy:0,sell:num(p.price||p.precio),currency:(p.currency||p.moneda)==='CUP'?'CUP':'USD',photo:''});added++;});
+    persistItems();render();refreshSales();alert('Importación terminada. Productos nuevos: '+added+'. Completa cantidad y precio de compra.');
+  }catch(err){alert('No se pudo importar. Comprueba Internet e inténtalo de nuevo.');}
+};
+
+function totals(lines){
+  var t={CUP:{revenue:0,cost:0,profit:0,qty:0},USD:{revenue:0,cost:0,profit:0,qty:0}};
+  lines.forEach(function(x){var c=x.currency==='CUP'?'CUP':'USD',q=num(x.qty);t[c].revenue+=num(x.sell)*q;t[c].cost+=num(x.buy)*q;t[c].profit+=(num(x.sell)-num(x.buy))*q;t[c].qty+=q;});
+  return t;
+}
+function summaryHTML(t){
+  return ['CUP','USD'].map(function(c){return '<div class="sales-summary"><h3>'+c+'</h3><div>Unidades vendidas: <b>'+t[c].qty+'</b></div><div>Total de ventas: <b>'+money(t[c].revenue,c)+'</b></div><div>Total de costo: <b>'+money(t[c].cost,c)+'</b></div><div>Ganancia: <b>'+money(t[c].profit,c)+'</b></div></div>';}).join('');
+}
+function selectedLines(){
+  var lines=[],error='';
+  el('salesProducts').querySelectorAll('[data-product-row]').forEach(function(row){
+    var id=row.getAttribute('data-product-row'),p=items.find(function(x){return x.id===id});
+    if(!p)return;
+    var q=Number(row.querySelector('[data-sale-qty]').value);
+    if(!Number.isInteger(q)||q<0){error='Revisa la cantidad vendida de '+p.name+'.';return;}
+    if(q===0)return;
+    if(q>p.qty){error='La cantidad de '+p.name+' supera las existencias.';return;}
+    var mode=row.querySelector('[data-price-mode]').value;
+    if(mode==='same'){
+      var price=Number(row.querySelector('[data-same-price]').value);
+      if(!Number.isFinite(price)||price<0){error='Revisa el precio de venta de '+p.name+'.';return;}
+      lines.push({productId:p.id,name:p.name,qty:q,buy:num(p.buy),sell:price,currency:p.currency});
+    }else{
+      var raw=row.querySelector('[data-unit-prices]').value.trim();
+      var prices=raw.split(/[,;\n]+/).map(function(v){return v.trim();}).filter(Boolean).map(Number);
+      if(prices.length!==q||prices.some(function(v){return !Number.isFinite(v)||v<0;})){
+        error='En '+p.name+' debes escribir exactamente '+q+' precios válidos, uno por cada unidad, separados por coma. Ejemplo: 100, 120, 120.';return;
+      }
+      var groups={};prices.forEach(function(price){var key=String(price);groups[key]=(groups[key]||0)+1;});
+      Object.keys(groups).forEach(function(price){lines.push({productId:p.id,name:p.name,qty:groups[price],buy:num(p.buy),sell:Number(price),currency:p.currency});});
+    }
+  });
+  return {lines:lines,error:error};
+}
+function refreshSales(){
+  if(!el('salesProducts'))return;
+  var box=el('salesProducts');box.innerHTML='';
+  if(!items.length){box.textContent='Primero añade productos al inventario.';}
+  else{
+    items.slice().sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'});}).forEach(function(p){
+      var row=document.createElement('div');row.className='sales-row';row.setAttribute('data-product-row',p.id);
+      var name=document.createElement('b');name.textContent=p.name;row.appendChild(name);
+      var info=document.createElement('div');info.className='muted';info.textContent='Existencia: '+p.qty+' · Precio habitual: '+money(p.sell,p.currency);row.appendChild(info);
+      var qtyLabel=document.createElement('label');qtyLabel.textContent='Cantidad vendida';
+      var qty=document.createElement('input');qty.type='number';qty.min='0';qty.max=String(p.qty);qty.step='1';qty.value='0';qty.setAttribute('data-sale-qty','');qtyLabel.appendChild(qty);row.appendChild(qtyLabel);
+      var modeLabel=document.createElement('label');modeLabel.textContent='¿A qué precio vendiste?';
+      var mode=document.createElement('select');mode.setAttribute('data-price-mode','');
+      [['same','Todas al mismo precio'],['different','A precios diferentes']].forEach(function(opt){var o=document.createElement('option');o.value=opt[0];o.textContent=opt[1];mode.appendChild(o);});
+      modeLabel.appendChild(mode);row.appendChild(modeLabel);
+      var sameWrap=document.createElement('div');sameWrap.setAttribute('data-same-wrap','');
+      var sameLabel=document.createElement('label');sameLabel.textContent='Precio por unidad ('+p.currency+')';
+      var same=document.createElement('input');same.type='number';same.min='0';same.step='0.01';same.value=String(p.sell);same.setAttribute('data-same-price','');sameLabel.appendChild(same);sameWrap.appendChild(sameLabel);row.appendChild(sameWrap);
+      var diffWrap=document.createElement('div');diffWrap.className='hidden';diffWrap.setAttribute('data-diff-wrap','');
+      var diffLabel=document.createElement('label');diffLabel.textContent='Precio de cada unidad ('+p.currency+')';
+      var diff=document.createElement('input');diff.type='text';diff.inputMode='decimal';diff.placeholder='Ejemplo: 100, 120, 120';diff.setAttribute('data-unit-prices','');diffLabel.appendChild(diff);diffWrap.appendChild(diffLabel);
+      var hint=document.createElement('small');hint.textContent='Escribe un precio por cada unidad, separados por coma. La cantidad debe coincidir.';diffWrap.appendChild(hint);row.appendChild(diffWrap);
+      mode.onchange=function(){sameWrap.classList.toggle('hidden',mode.value!=='same');diffWrap.classList.toggle('hidden',mode.value!=='different');updateSalesDisplay();};
+      box.appendChild(row);
+    });
+  }
+  box.oninput=updateSalesDisplay;
+  updateSalesDisplay();
+}
+function updateSalesDisplay(){
+  var selection=selectedLines(),lines=selection.lines;
+  el('salesPreview').innerHTML='<b>Totales que vas a registrar</b>'+(selection.error?'<p style="color:#ffb4a8">'+selection.error+'</p>':summaryHTML(totals(lines)));
+  var date=el('salesDate').value;
+  var dayLines=[];
+  sales.filter(function(r){return r.date===date;}).forEach(function(r){dayLines=dayLines.concat(r.lines);});
+  el('salesSummary').innerHTML=dayLines.length?summaryHTML(totals(dayLines)):'<p class="muted">Todavía no hay ventas registradas en esta fecha.</p>';
+  var history=el('salesHistory');history.innerHTML='';
+  if(!sales.length){history.textContent='Todavía no hay ventas guardadas.';return;}
+  var byDate={};sales.forEach(function(r){byDate[r.date]=(byDate[r.date]||[]).concat(r.lines);});
+  Object.keys(byDate).sort().reverse().forEach(function(d){
+    var wrap=document.createElement('div');wrap.className='history-item';
+    var title=document.createElement('b');title.textContent=d;wrap.appendChild(title);
+    var t=totals(byDate[d]);var detail=document.createElement('div');detail.className='muted';
+    detail.textContent='USD: ventas '+money(t.USD.revenue,'USD')+' · costo '+money(t.USD.cost,'USD')+' · ganancia '+money(t.USD.profit,'USD')+' | CUP: ventas '+money(t.CUP.revenue,'CUP')+' · costo '+money(t.CUP.cost,'CUP')+' · ganancia '+money(t.CUP.profit,'CUP');
+    wrap.appendChild(detail);history.appendChild(wrap);
+  });
+}
+el('salesDate').value=today();
+el('dailyMenuBtn').onclick=function(){
+  el('salesPanel').scrollIntoView({behavior:'smooth',block:'start'});
+};
+el('salesDate').addEventListener('change',updateSalesDisplay);
+el('saveSales').onclick=function(){
+  var date=el('salesDate').value;if(!date){alert('Selecciona la fecha de la venta.');return;}
+  var selection=selectedLines(),lines=selection.lines;
+  if(selection.error){alert(selection.error);return;}
+  if(!lines.length){alert('Escribe la cantidad vendida de al menos un producto.');return;}
+  var invalid=lines.some(function(line){var p=items.find(function(x){return x.id===line.productId});return !p||line.qty>p.qty;});
+  if(invalid){alert('Una cantidad supera las existencias disponibles. Revisa el inventario.');return;}
+  if(!confirm('¿Registrar las ventas del '+date+' y descontar las cantidades del inventario?'))return;
+  lines.forEach(function(line){var p=items.find(function(x){return x.id===line.productId});p.qty-=line.qty;});
+  sales.push({date:date,createdAt:new Date().toISOString(),lines:lines});
+  try{persistItems();persistSales();render();refreshSales();alert('Ventas registradas. El inventario se actualizó correctamente.');}
+  catch(err){alert('No se pudieron guardar los cambios en este navegador. Haz una copia de seguridad y revisa el espacio disponible.');}
+};
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(function(){});}
+loadData();
+try{persistItems();}catch(e){}
+render();
+refreshSales();
+})();
+</script>
+</body>
+</html>
